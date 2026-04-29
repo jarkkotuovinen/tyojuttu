@@ -1,0 +1,182 @@
+# Git Attributes for TaskFlow Project
+# Ensures consistent line endings and proper handling of binary files
+
+# ============== Auto-detect text files ==============
+* text=auto
+
+# ============== Source Code ==============
+# Python
+*.py text eol=lf
+*.pyi text eol=lf
+*.pyx text eol=lf
+
+# JavaScript/TypeScript
+*.js text eol=lf
+*.jsx text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.mjs text eol=lf
+*.cjs text eol=lf
+
+# JSON & Configuration
+*.json text eol=lf
+*.jsonc text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+*.ini text eol=lf
+*.cfg text eol=lf
+*.conf text eol=lf
+.editorconfig text eol=lf
+.eslintrc text eol=lf
+.prettierrc text eol=lf
+
+# Web Files
+*.html text eol=lf
+*.css text eol=lf
+*.scss text eol=lf
+*.sass text eol=lf
+*.less text eol=lf
+*.svg text eol=lf
+*.xml text eol=lf
+
+# ============== Shell Scripts ==============
+*.sh text eol=lf
+*.bash text eol=lf
+*.fish text eol=lf
+*.zsh text eol=lf
+
+# ============== Markdown & Documentation ==============
+*.md text eol=lf
+*.markdown text eol=lf
+*.txt text eol=lf
+*.adoc text eol=lf
+*.rst text eol=lf
+LICENSE text eol=lf
+AUTHORS text eol=lf
+CHANGELOG text eol=lf
+README text eol=lf
+
+# ============== Templates ==============
+*.mustache text eol=lf
+*.hbs text eol=lf
+*.ejs text eol=lf
+*.handlebars text eol=lf
+
+# ============== SQL & Database ==============
+*.sql text eol=lf
+
+# ============== Docker ==============
+Dockerfile text eol=lf
+.dockerignore text eol=lf
+docker-compose*.yml text eol=lf
+
+# ============== Git Configuration ==============
+.gitignore text eol=lf
+.gitattributes text eol=lf
+.gitmodules text eol=lf
+
+# ============== CI/CD ==============
+.github/**/* text eol=lf
+.gitlab-ci.yml text eol=lf
+
+# ============== Lock Files ==============
+package-lock.json text eol=lf -diff
+yarn.lock text eol=lf -diff
+pnpm-lock.yaml text eol=lf -diff
+Pipfile.lock text eol=lf -diff
+
+# ============== Binary Files ==============
+# Images
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.bmp binary
+*.tiff binary
+*.tif binary
+
+# Fonts
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.eot binary
+
+# Compressed Archives
+*.zip binary
+*.tar binary
+*.gz binary
+*.tgz binary
+*.bz2 binary
+*.7z binary
+*.rar binary
+
+# Executables
+*.exe binary
+*.dll binary
+*.so binary
+*.dylib binary
+
+# Documents
+*.pdf binary
+*.doc binary
+*.docx binary
+*.xls binary
+*.xlsx binary
+*.ppt binary
+*.pptx binary
+
+# Media
+*.mp3 binary
+*.mp4 binary
+*.mov binary
+*.avi binary
+*.mkv binary
+*.flv binary
+*.wav binary
+
+# ============== Special Handling ==============
+# Treat as binary to avoid merge conflicts
+*.lock binary
+*.pbxproj binary
+
+# Don't show diffs for generated files
+*.min.js -diff
+*.min.css -diff
+*.bundle.js -diff
+package-lock.json -diff
+yarn.lock -diff
+
+# ============== Language Specific ==============
+# Python
+*.pyc binary
+*.pyo binary
+*.pyd binary
+
+# Node
+node_modules/** -diff
+
+# Build outputs
+dist/** -diff
+build/** -diff
+.next/** -diff
+out/** -diff
+
+# ============== Export Ignore ==============
+# Files to exclude from exports/archives
+.github export-ignore
+.gitignore export-ignore
+.gitattributes export-ignore
+.editorconfig export-ignore
+.eslintrc export-ignore
+.prettierrc export-ignore
+*.test.* export-ignore
+*.spec.* export-ignore
+test/ export-ignore
+tests/ export-ignore
+__tests__/ export-ignore
+*.md export-ignore
+docs/ export-ignore

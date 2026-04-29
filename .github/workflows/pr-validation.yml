@@ -1,0 +1,194 @@
+name: Pull Request Validation
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  pr-info:
+    name: PR Information
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check PR labels
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const labels = context.payload.pull_request.labels.map(l => l.name);
+            console.log('PR Labels:', labels);
+            
+            // Require at least one category label
+            const categoryLabels = ['bug', 'feature', 'enhancement', 'documentation', 'refactor'];
+            const hasCategory = labels.some(l => categoryLabels.includes(l));
+            
+            if (!hasCategory) {
+              core.setFailed('PR must have at least one category label: bug, feature, enhancement, documentation, or refactor');
+            }
+            
+      - name: Check PR title
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = context.payload.pull_request.title;
+            const pattern = /^(feat|fix|docs|style|refactor|test|chore)(\(.+\))?: .+/;
+            
+            if (!pattern.test(title)) {
+              core.setFailed('PR title must follow conventional commits format: type(scope): description');
+            }
+
+  size-check:
+    name: Check PR Size
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          
+      - name: Check PR size
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data: files } = await github.rest.pulls.listFiles({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.payload.pull_request.number,
+            });
+            
+            const totalChanges = files.reduce((sum, file) => sum + file.changes, 0);
+            const filesChanged = files.length;
+            
+            console.log(`Files changed: ${filesChanged}`);
+            console.log(`Total changes: ${totalChanges}`);
+            
+            if (totalChanges > 1000) {
+              core.warning('⚠️ This PR is quite large (>1000 lines changed). Consider breaking it into smaller PRs.');
+            }
+            
+            if (filesChanged > 20) {
+              core.warning('⚠️ This PR touches many files (>20). Consider breaking it into smaller PRs.');
+            }
+
+  security-check:
+    name: Security Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Check for secrets
+        uses: trufflesecurity/trufflehog@main
+        with:
+          path: ./
+          base: ${{ github.event.pull_request.base.sha }}
+          head: ${{ github.event.pull_request.head.sha }}
+
+  conflict-check:
+    name: Check for Merge Conflicts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Check for conflicts
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.payload.pull_request.number,
+            });
+            
+            if (pr.mergeable_state === 'dirty') {
+              core.setFailed('❌ This PR has merge conflicts. Please resolve them before merging.');
+            } else if (pr.mergeable_state === 'unknown') {
+              core.warning('⚠️ Merge status is unknown. GitHub is still calculating it.');
+            } else {
+              console.log('✅ No merge conflicts detected');
+            }
+
+  auto-label:
+    name: Auto Label PR
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Label based on files changed
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data: files } = await github.rest.pulls.listFiles({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.payload.pull_request.number,
+            });
+            
+            const labels = new Set();
+            
+            files.forEach(file => {
+              if (file.filename.startsWith('service-a/')) labels.add('service-a');
+              if (file.filename.startsWith('service-b/')) labels.add('service-b');
+              if (file.filename.startsWith('cdk/')) labels.add('infrastructure');
+              if (file.filename.includes('.github/workflows/')) labels.add('ci/cd');
+              if (file.filename.endsWith('.md')) labels.add('documentation');
+              if (file.filename.includes('test') || file.filename.includes('spec')) labels.add('tests');
+            });
+            
+            if (labels.size > 0) {
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.payload.pull_request.number,
+                labels: Array.from(labels),
+              });
+            }
+
+  comment-summary:
+    name: Post PR Summary
+    runs-on: ubuntu-latest
+    needs: [pr-info, size-check]
+    if: always()
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Post summary comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data: files } = await github.rest.pulls.listFiles({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.payload.pull_request.number,
+            });
+            
+            const totalChanges = files.reduce((sum, file) => sum + file.changes, 0);
+            const additions = files.reduce((sum, file) => sum + file.additions, 0);
+            const deletions = files.reduce((sum, file) => sum + file.deletions, 0);
+            
+            const serviceA = files.filter(f => f.filename.startsWith('service-a/')).length;
+            const serviceB = files.filter(f => f.filename.startsWith('service-b/')).length;
+            const infra = files.filter(f => f.filename.startsWith('cdk/')).length;
+            
+            const body = `## 📊 PR Summary
+            
+**Changes:**
+- Files changed: ${files.length}
+- Total changes: ${totalChanges} (+${additions}/-${deletions})
+
+**Services affected:**
+${serviceA > 0 ? `- Service A: ${serviceA} files` : ''}
+${serviceB > 0 ? `- Service B: ${serviceB} files` : ''}
+${infra > 0 ? `- Infrastructure: ${infra} files` : ''}
+
+**CI/CD Status:**
+- ✅ Workflows will run automatically
+- ⏳ Awaiting all checks to pass before merge
+
+---
+*This comment is automatically generated*`;
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.payload.pull_request.number,
+              body: body,
+            });

@@ -1,0 +1,30 @@
+{
+  "name": "taskflow-cdk",
+  "version": "0.1.0",
+  "description": "TaskFlow CDK Infrastructure",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc -w",
+    "cdk": "cdk",
+    "deploy": "cdk deploy --all",
+    "deploy:network": "cdk deploy TaskFlowNetworkStack",
+    "deploy:auth": "cdk deploy TaskFlowAuthStack",
+    "deploy:database": "cdk deploy TaskFlowDatabaseStack",
+    "deploy:storage": "cdk deploy TaskFlowStorageStack",
+    "deploy:compute": "cdk deploy TaskFlowComputeStack",
+    "deploy:monitoring": "cdk deploy TaskFlowMonitoringStack",
+    "diff": "cdk diff",
+    "synth": "cdk synth",
+    "destroy": "cdk destroy --all"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "aws-cdk": "^2.120.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.3.3"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.120.0",
+    "constructs": "^10.3.0"
+  }
+}

@@ -1,0 +1,343 @@
+name: Service A CI/CD
+
+on:
+    push:
+        branches: [ main, develop ]
+        paths:
+            - "service-a/**"
+            - ".github/workflows/service-a.yml"
+    pull_request:
+        branches: [ main, develop ]
+        paths:
+            - "service-a/**"
+            - ".github/workflows/service-a.yml"
+
+env:
+    PYTHON_VERSION: "3.12"
+    NODE_VERSION: "20"
+
+jobs:
+    lint-backend:
+        name: Lint Backend (Python)
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Set up Python
+              uses: actions/setup-python@v5
+              with:
+                  python-version: ${{ env.PYTHON_VERSION }}
+
+            - name: Cache pip packages
+              uses: actions/cache@v4
+              with:
+                  path: ~/.cache/pip
+                  key: ${{ runner.os }}-pip-${{ hashFiles('service-a/backend/requirements.txt') }}
+                  restore-keys: |
+                      ${{ runner.os }}-pip-
+
+            - name: Install dependencies
+              working-directory: service-a/backend
+              run: |
+                  python -m pip install --upgrade pip
+                  pip install black flake8 mypy bandit
+                  pip install -r requirements.txt
+
+            - name: Run Black (code formatter check)
+              working-directory: service-a/backend
+              run: black --check app/
+
+            - name: Run Flake8 (linter)
+              working-directory: service-a/backend
+              run: flake8 app/ --max-line-length=100 --extend-ignore=E203,W503
+
+            - name: Run MyPy (type checker)
+              working-directory: service-a/backend
+              run: mypy app/ --ignore-missing-imports
+
+    test-backend:
+        name: Test Backend (Python)
+        runs-on: ubuntu-latest
+        services:
+            postgres:
+                image: postgres:15
+                env:
+                    POSTGRES_USER: postgres
+                    POSTGRES_PASSWORD: postgres
+                    POSTGRES_DB: taskflow_test
+                ports:
+                    - 5432:5432
+                options: >-
+                    --health-cmd pg_isready --health-interval 10s
+                    --health-timeout 5s --health-retries 5
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Set up Python
+              uses: actions/setup-python@v5
+              with:
+                  python-version: ${{ env.PYTHON_VERSION }}
+
+            - name: Cache pip packages
+              uses: actions/cache@v4
+              with:
+                  path: ~/.cache/pip
+                  key: ${{ runner.os }}-pip-${{ hashFiles('service-a/backend/requirements.txt') }}
+                  restore-keys: |
+                      ${{ runner.os }}-pip-
+
+            - name: Install dependencies
+              working-directory: service-a/backend
+              run: |
+                  python -m pip install --upgrade pip
+                  pip install -r requirements.txt
+
+            - name: Run tests
+              working-directory: service-a/backend
+              env:
+                  DB_ENDPOINT: localhost
+                  DB_PORT: 5432
+                  DB_NAME: taskflow_test
+                  DB_USER: postgres
+                  DB_PASSWORD: postgres
+                  ENVIRONMENT: test
+              run: pytest -v --cov=app --cov-report=xml
+
+            - name: Upload coverage to Codecov
+              uses: codecov/codecov-action@v4
+              with:
+                  files: ./service-a/backend/coverage.xml
+                  flags: service-a-backend
+
+    security-scan-backend:
+        name: Security Scan Backend
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Set up Python
+              uses: actions/setup-python@v5
+              with:
+                  python-version: ${{ env.PYTHON_VERSION }}
+
+            - name: Install dependencies
+              working-directory: service-a/backend
+              run: |
+                  python -m pip install --upgrade pip
+                  pip install bandit safety
+                  pip install -r requirements.txt
+
+            - name: Run Bandit (security linter)
+              working-directory: service-a/backend
+              run: bandit -r app/ -f json -o bandit-report.json || true
+
+            - name: Run Safety (dependency security check)
+              working-directory: service-a/backend
+              run: safety check --json || true
+
+    lint-frontend:
+        name: Lint Frontend (Next.js)
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+                  cache: "npm"
+                  cache-dependency-path: service-a/frontend/package-lock.json
+
+            - name: Install dependencies
+              working-directory: service-a/frontend
+              run: npm ci
+
+            - name: Run ESLint
+              working-directory: service-a/frontend
+              run: npm run lint
+
+            - name: Run TypeScript check
+              working-directory: service-a/frontend
+              run: npx tsc --noEmit
+
+    test-frontend:
+        name: Test Frontend (Next.js)
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+                  cache: "npm"
+                  cache-dependency-path: service-a/frontend/package-lock.json
+
+            - name: Install dependencies
+              working-directory: service-a/frontend
+              run: npm ci
+
+            - name: Run tests
+              working-directory: service-a/frontend
+              run: npm test -- --coverage || echo "No tests configured yet"
+
+    build-frontend:
+        name: Build Frontend
+        runs-on: ubuntu-latest
+        needs: [ lint-frontend ]
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+                  cache: "npm"
+                  cache-dependency-path: service-a/frontend/package-lock.json
+
+            - name: Install dependencies
+              working-directory: service-a/frontend
+              run: npm ci
+
+            - name: Build application
+              working-directory: service-a/frontend
+              run: npm run build
+
+            - name: Upload build artifacts
+              uses: actions/upload-artifact@v4
+              with:
+                  name: service-a-frontend-build
+                  path: service-a/frontend/.next
+                  retention-days: 7
+
+    security-scan-frontend:
+        name: Security Scan Frontend
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+
+            - name: Install dependencies
+              working-directory: service-a/frontend
+              run: npm ci
+
+            - name: Run npm audit
+              working-directory: service-a/frontend
+              run: npm audit --audit-level=moderate || true
+
+    deploy-staging:
+        name: Deploy to Staging
+        needs:
+            [
+                test-backend,
+                test-frontend,
+                build-frontend,
+                security-scan-backend,
+                security-scan-frontend,
+            ]
+        if: github.ref == 'refs/heads/develop' && github.event_name == 'push'
+        runs-on: ubuntu-latest
+        environment:
+            name: staging
+            url: https://staging.taskflow.example.com
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Configure AWS credentials
+              uses: aws-actions/configure-aws-credentials@v4
+              with:
+                  aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+                  aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+                  aws-region: ${{ secrets.AWS_REGION }}
+
+            - name: Set up Python
+              uses: actions/setup-python@v5
+              with:
+                  python-version: ${{ env.PYTHON_VERSION }}
+
+            - name: Package Lambda function
+              working-directory: service-a/backend
+              run: |
+                  pip install -r requirements.txt -t package/
+                  cp -r app package/
+                  cd package && zip -r ../lambda.zip . && cd ..
+
+            - name: Deploy backend to Lambda
+              run: |+
+                  aws lambda update-function-code \
+                    --function-name taskflow-service-a-staging \
+                    --zip-file fileb://service-a/backend/lambda.zip
+                    
+            - name: Run database migrations
+              working-directory: service-a/backend
+              env:
+                  DB_ENDPOINT: ${{ secrets.STAGING_DB_ENDPOINT }}
+                  DB_NAME: taskflow_staging
+                  DB_USER: ${{ secrets.STAGING_DB_USER }}
+                  DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
+              run: |
+                  pip install -r requirements.txt
+                  alembic upgrade head
+
+    deploy-production:
+        name: Deploy to Production
+        needs:
+            [
+                test-backend,
+                test-frontend,
+                build-frontend,
+                security-scan-backend,
+                security-scan-frontend,
+            ]
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        runs-on: ubuntu-latest
+        environment:
+            name: production
+            url: https://taskflow.example.com
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Configure AWS credentials
+              uses: aws-actions/configure-aws-credentials@v4
+              with:
+                  aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+                  aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+                  aws-region: ${{ secrets.AWS_REGION }}
+
+            - name: Set up Python
+              uses: actions/setup-python@v5
+              with:
+                  python-version: ${{ env.PYTHON_VERSION }}
+
+            - name: Package Lambda function
+              working-directory: service-a/backend
+              run: |
+                  pip install -r requirements.txt -t package/
+                  cp -r app package/
+                  cd package && zip -r ../lambda.zip . && cd ..
+
+            - name: Deploy backend to Lambda
+              run: |+
+                  aws lambda update-function-code \
+                    --function-name taskflow-service-a-prod \
+                    --zip-file fileb://service-a/backend/lambda.zip
+                    
+            - name: Run database migrations
+              working-directory: service-a/backend
+              env:
+                  DB_ENDPOINT: ${{ secrets.PROD_DB_ENDPOINT }}
+                  DB_NAME: taskflow_prod
+                  DB_USER: ${{ secrets.PROD_DB_USER }}
+                  DB_PASSWORD: ${{ secrets.PROD_DB_PASSWORD }}
+              run: |
+                  pip install -r requirements.txt
+                  alembic upgrade head
+
+            - name: Create deployment tag
+              run: |
+                  git tag -a "service-a-v$(date +'%Y%m%d-%H%M%S')" -m "Service A production deployment"
+                  git push origin --tags

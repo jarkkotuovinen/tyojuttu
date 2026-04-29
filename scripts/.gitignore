@@ -1,0 +1,11 @@
+# Scripts directory
+
+# Temporary files
+*.tmp
+*.bak
+
+# Logs from scripts
+*.log
+
+# Local configuration
+local-config.sh

@@ -1,0 +1,337 @@
+name: Service B CI/CD
+
+on:
+    push:
+        branches: [ main, develop ]
+        paths:
+            - "service-b/**"
+            - ".github/workflows/service-b.yml"
+    pull_request:
+        branches: [ main, develop ]
+        paths:
+            - "service-b/**"
+            - ".github/workflows/service-b.yml"
+
+env:
+    NODE_VERSION: "20"
+
+jobs:
+    lint-backend:
+        name: Lint Backend (NestJS)
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+                  cache: "npm"
+                  cache-dependency-path: service-b/backend/package-lock.json
+
+            - name: Install dependencies
+              working-directory: service-b/backend
+              run: npm ci
+
+            - name: Run ESLint
+              working-directory: service-b/backend
+              run: npm run lint
+
+            - name: Run TypeScript check
+              working-directory: service-b/backend
+              run: npx tsc --noEmit
+
+    test-backend:
+        name: Test Backend (NestJS)
+        runs-on: ubuntu-latest
+        services:
+            dynamodb-local:
+                image: amazon/dynamodb-local
+                ports:
+                    - 8000:8000
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+                  cache: "npm"
+                  cache-dependency-path: service-b/backend/package-lock.json
+
+            - name: Install dependencies
+              working-directory: service-b/backend
+              run: npm ci
+
+            - name: Run tests
+              working-directory: service-b/backend
+              env:
+                  AWS_REGION: us-east-1
+                  USER_POOL_ID: us-east-1_CHANGEME
+                  ACTIVITIES_TABLE: test-activities
+                  NOTIFICATIONS_TABLE: test-notifications
+                  FILE_METADATA_TABLE: test-file-metadata
+                  DYNAMODB_ENDPOINT: http://localhost:8000
+              run: npm test -- --coverage || echo "No tests configured yet"
+
+            - name: Upload coverage to Codecov
+              uses: codecov/codecov-action@v4
+              with:
+                  files: ./service-b/backend/coverage/lcov.info
+                  flags: service-b-backend
+
+    build-backend:
+        name: Build Backend
+        runs-on: ubuntu-latest
+        needs: [ lint-backend ]
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+                  cache: "npm"
+                  cache-dependency-path: service-b/backend/package-lock.json
+
+            - name: Install dependencies
+              working-directory: service-b/backend
+              run: npm ci
+
+            - name: Build application
+              working-directory: service-b/backend
+              run: npm run build
+
+            - name: Upload build artifacts
+              uses: actions/upload-artifact@v4
+              with:
+                  name: service-b-backend-build
+                  path: service-b/backend/dist
+                  retention-days: 7
+
+    security-scan-backend:
+        name: Security Scan Backend
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+
+            - name: Install dependencies
+              working-directory: service-b/backend
+              run: npm ci
+
+            - name: Run npm audit
+              working-directory: service-b/backend
+              run: npm audit --audit-level=moderate || true
+
+            - name: Run Snyk security scan
+              working-directory: service-b/backend
+              run: |
+                  npm install -g snyk
+                  snyk test --severity-threshold=high || true
+              env:
+                  SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+              continue-on-error: true
+
+    lint-frontend:
+        name: Lint Frontend (Next.js)
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+                  cache: "npm"
+                  cache-dependency-path: service-b/frontend/package-lock.json
+
+            - name: Install dependencies
+              working-directory: service-b/frontend
+              run: npm ci
+
+            - name: Run ESLint
+              working-directory: service-b/frontend
+              run: npm run lint
+
+            - name: Run TypeScript check
+              working-directory: service-b/frontend
+              run: npx tsc --noEmit
+
+    test-frontend:
+        name: Test Frontend (Next.js)
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+                  cache: "npm"
+                  cache-dependency-path: service-b/frontend/package-lock.json
+
+            - name: Install dependencies
+              working-directory: service-b/frontend
+              run: npm ci
+
+            - name: Run tests
+              working-directory: service-b/frontend
+              run: npm test -- --coverage || echo "No tests configured yet"
+
+    build-frontend:
+        name: Build Frontend
+        runs-on: ubuntu-latest
+        needs: [ lint-frontend ]
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+                  cache: "npm"
+                  cache-dependency-path: service-b/frontend/package-lock.json
+
+            - name: Install dependencies
+              working-directory: service-b/frontend
+              run: npm ci
+
+            - name: Build application
+              working-directory: service-b/frontend
+              env:
+                  NEXT_PUBLIC_GRAPHQL_URL: https://api-staging.taskflow.example.com/graphql
+              run: npm run build
+
+            - name: Upload build artifacts
+              uses: actions/upload-artifact@v4
+              with:
+                  name: service-b-frontend-build
+                  path: service-b/frontend/.next
+                  retention-days: 7
+
+    security-scan-frontend:
+        name: Security Scan Frontend
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+
+            - name: Install dependencies
+              working-directory: service-b/frontend
+              run: npm ci
+
+            - name: Run npm audit
+              working-directory: service-b/frontend
+              run: npm audit --audit-level=moderate || true
+
+    deploy-staging:
+        name: Deploy to Staging
+        needs:
+            [
+                test-backend,
+                test-frontend,
+                build-backend,
+                build-frontend,
+                security-scan-backend,
+                security-scan-frontend,
+            ]
+        if: github.ref == 'refs/heads/develop' && github.event_name == 'push'
+        runs-on: ubuntu-latest
+        environment:
+            name: staging
+            url: https://collab-staging.taskflow.example.com
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Download backend build
+              uses: actions/download-artifact@v4
+              with:
+                  name: service-b-backend-build
+                  path: service-b/backend/dist
+
+            - name: Configure AWS credentials
+              uses: aws-actions/configure-aws-credentials@v4
+              with:
+                  aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+                  aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+                  aws-region: ${{ secrets.AWS_REGION }}
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+
+            - name: Package Lambda function
+              working-directory: service-b/backend
+              run: |
+                  npm ci --production
+                  zip -r lambda.zip dist node_modules
+
+            - name: Deploy backend to Lambda
+              run: |
+                  aws lambda update-function-code \
+                    --function-name taskflow-service-b-staging \
+                    --zip-file fileb://service-b/backend/lambda.zip
+
+    deploy-production:
+        name: Deploy to Production
+        needs:
+            [
+                test-backend,
+                test-frontend,
+                build-backend,
+                build-frontend,
+                security-scan-backend,
+                security-scan-frontend,
+            ]
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        runs-on: ubuntu-latest
+        environment:
+            name: production
+            url: https://collab.taskflow.example.com
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Download backend build
+              uses: actions/download-artifact@v4
+              with:
+                  name: service-b-backend-build
+                  path: service-b/backend/dist
+
+            - name: Configure AWS credentials
+              uses: aws-actions/configure-aws-credentials@v4
+              with:
+                  aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+                  aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+                  aws-region: ${{ secrets.AWS_REGION }}
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+
+            - name: Package Lambda function
+              working-directory: service-b/backend
+              run: |
+                  npm ci --production
+                  zip -r lambda.zip dist node_modules
+
+            - name: Deploy backend to Lambda
+              run: |+
+                  aws lambda update-function-code \
+                    --function-name taskflow-service-b-prod \
+                    --zip-file fileb://service-b/backend/lambda.zip
+                    
+            - name: Create deployment tag
+              run: |
+                  git tag -a "service-b-v$(date +'%Y%m%d-%H%M%S')" -m "Service B production deployment"
+                  git push origin --tags

@@ -1,0 +1,356 @@
+# ===========================
+# TaskFlow Project .gitignore
+# ===========================
+
+# ============== Python ==============
+# Service A Backend (FastAPI)
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual environments
+venv/
+ENV/
+env/
+.venv
+
+# PyCharm
+.idea/
+
+# VS Code
+.vscode/
+*.code-workspace
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+coverage.xml
+*.cover
+.hypothesis/
+
+# Alembic
+alembic/versions/*.pyc
+
+# ============== Node.js ==============
+# Service A & B Frontends, Service B Backend, CDK
+
+# Dependencies
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+.pnpm-debug.log*
+
+# Build outputs
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+
+# Production
+/build
+
+# Testing
+coverage/
+.nyc_output
+
+# Misc
+.DS_Store
+*.pem
+
+# Next.js
+.next/
+out/
+.vercel
+
+# Turbo
+.turbo
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+
+# ============== AWS & CDK ==============
+# CDK outputs
+cdk.out/
+cdk.context.json
+.cdk.staging/
+
+# CloudFormation
+*.template.json
+*.template.yaml
+
+# Lambda packages
+lambda.zip
+package/
+
+# SAM
+.aws-sam/
+samconfig.toml
+
+# Terraform (if used)
+.terraform/
+*.tfstate
+*.tfstate.backup
+.terraform.lock.hcl
+
+# ============== Environment Variables ==============
+.env
+.env.local
+.env.development
+.env.test
+.env.production
+.env.*.local
+
+# Exclude example files
+!.env.example
+
+# ============== Database ==============
+# PostgreSQL
+*.sql
+*.db
+*.sqlite
+*.sqlite3
+
+# Database dumps
+*.dump
+
+# ============== Logs ==============
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ============== IDE & Editor ==============
+# VS Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.code-workspace
+
+# JetBrains IDEs
+.idea/
+*.iml
+*.iws
+*.ipr
+.idea_modules/
+out/
+
+# Vim
+*.swp
+*.swo
+*~
+.vim/
+
+# Emacs
+*~
+\#*\#
+.\#*
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# ============== OS Files ==============
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+.AppleDB
+.AppleDesktop
+Network Trash Folder
+Temporary Items
+.apdisk
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+*.stackdump
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.cab
+*.msi
+*.msix
+*.msm
+*.msp
+*.lnk
+
+# Linux
+*~
+.fuse_hidden*
+.directory
+.Trash-*
+.nfs*
+
+# ============== Security ==============
+# SSH keys
+*.pem
+*.key
+*.crt
+*.p12
+
+# AWS credentials
+.aws/
+aws-credentials.json
+
+# Secrets
+secrets.json
+*.secret
+
+# ============== Temporary Files ==============
+tmp/
+temp/
+*.tmp
+*.bak
+*.swp
+*.cache
+
+# ============== Package Manager ==============
+# npm
+package-lock.json.lock
+npm-shrinkwrap.json
+
+# yarn
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+!.yarn/versions
+.pnp.*
+
+# pnpm
+.pnpm-store/
+
+# ============== Docker ==============
+# Docker
+docker-compose.override.yml
+.dockerignore
+
+# ============== Monitoring & Analytics ==============
+# Sentry
+.sentryclirc
+
+# ============== Misc ==============
+# Backup files
+*.backup
+*.bak
+*~
+
+# Archive files (if not needed)
+*.zip
+*.tar.gz
+*.rar
+*.7z
+
+# Compressed files
+*.gz
+*.bz2
+*.xz
+
+# Large files
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.iso
+
+# ============== Project Specific ==============
+# Build artifacts
+service-a/backend/package/
+service-b/backend/lambda.zip
+
+# Local testing
+.localstack/
+localstack-data/
+
+# Coverage reports
+**/coverage/
+**/.coverage
+**/htmlcov/
+
+# Documentation builds
+docs/_build/
+docs/.doctrees/
+
+# Cache
+.cache/
+.parcel-cache/
+.eslintcache
+.stylelintcache
+
+# Optional npm cache directory
+.npm
+
+# Optional eslint cache
+.eslintcache
+
+# Optional REPL history
+.node_repl_history
+
+# Output of 'npm pack'
+*.tgz
+
+# Optional stylelint cache
+.stylelintcache
+
+# Microbundle cache
+.rpt2_cache/
+.rts2_cache_cjs/
+.rts2_cache_es/
+.rts2_cache_umd/
+
+# Optional REPL history
+.node_repl_history
+
+# dotenv environment variable files
+.env.development.local
+.env.test.local
+.env.production.local
+.env.local
+
+# Storybook
+storybook-static/
+
+# Nx
+.nx/cache
