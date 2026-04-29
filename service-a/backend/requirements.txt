@@ -30,4 +30,4 @@ mangum==0.17.0
 # Development
 pytest==7.4.4
 pytest-asyncio==0.23.3
-httpx==0.26.0
+httpx==0.28.1
